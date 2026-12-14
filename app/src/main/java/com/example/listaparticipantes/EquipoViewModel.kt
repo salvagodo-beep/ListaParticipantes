@@ -1,29 +1,41 @@
 package com.example.listaparticipantes
 
-import androidx.lifecycle.ViewModel
-import androidx.compose.runtime.mutableStateListOf
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-class EquipoViewModel : ViewModel() {
+class EquipoViewModel(application: Application) :
+    AndroidViewModel(application) {
 
-    val jugadores = mutableStateListOf<Jugador>()
+    private val dao = EquipoDatabase.obtener(application).jugadorDao()
 
-    init {
-        jugadores.addAll(
-            listOf(
-                Jugador(1, "AlexPro", "AlexPro", "Atacante", R.drawable.jugador1),
-                Jugador(2, "ShadowX", "ShadowX", "Defensor", R.drawable.jugador2),
-                Jugador(3, "MartaGG", "MartaGG", "Soporte", R.drawable.jugador3),
-                Jugador(4, "Destroyer", "Destroyer", "Atacante", R.drawable.jugador4),
-                Jugador(5, "Martha", "Martha", "Central", R.drawable.jugador5)
-            )
+    val jugadores: StateFlow<List<Jugador>> =
+        dao.obtenerJugadores().stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
         )
-    }
 
-    fun anadirJugador(jugador: Jugador) {
-        jugadores.add(jugador)
+    fun anadirJugador(nombre: String, nick: String) {
+        viewModelScope.launch {
+            dao.insertar(
+                Jugador(
+                    nombre = nombre,
+                    nick = nick,
+                    edad = 0,
+                    posicion = "Sin especificar"
+                )
+            )
+        }
     }
 
     fun eliminarJugador(jugador: Jugador) {
-        jugadores.remove(jugador)
+        viewModelScope.launch {
+            dao.eliminar(jugador)
+        }
     }
 }

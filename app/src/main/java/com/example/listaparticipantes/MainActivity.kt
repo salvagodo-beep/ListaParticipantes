@@ -1,3 +1,4 @@
+
 package com.example.listaparticipantes
 
 import android.os.Bundle
@@ -24,16 +25,8 @@ import androidx.navigation3.ui.NavDisplay
 sealed interface Ruta
 
 data object Plantilla : Ruta
-
 data object Alta : Ruta
 
-data class Jugador(
-    val id: Int,
-    val nombre: String,
-    val nickname: String,
-    val rol: String,
-    val imagen: Int
-)
 class MainActivity : ComponentActivity() {
 
     private val equipoViewModel: EquipoViewModel by viewModels()
@@ -42,71 +35,44 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-
             MaterialTheme {
 
                 val backStack = remember {
                     mutableStateListOf<Ruta>(Plantilla)
                 }
 
+                val jugadores by equipoViewModel.jugadores.collectAsState()
+
                 NavDisplay(
                     backStack = backStack,
-
                     onBack = {
                         if (backStack.size > 1) {
                             backStack.removeLastOrNull()
                         }
                     },
-
                     entryProvider = entryProvider {
 
-
                         entry<Plantilla> {
-
                             PantallaPlantilla(
-                                jugadores = equipoViewModel.jugadores,
-
+                                jugadores = jugadores,
                                 onAnadir = {
                                     if (backStack.lastOrNull() != Alta) {
                                         backStack.add(Alta)
                                     }
                                 },
-
                                 onEliminar = { jugador ->
                                     equipoViewModel.eliminarJugador(jugador)
                                 }
                             )
                         }
 
-
-
                         entry<Alta> {
-
                             PantallaAlta(
-
-                                onGuardar = { nombre, nickname, rol ->
-
-                                    val nuevoId =
-                                        (equipoViewModel.jugadores.maxOfOrNull {
-                                            it.id
-                                        } ?: 0) + 1
-
-                                    val nuevoJugador = Jugador(
-                                        id = nuevoId,
-                                        nombre = nombre,
-                                        nickname = nickname,
-                                        rol = rol,
-                                        imagen = R.drawable.jugador1
-                                    )
-
-                                    equipoViewModel.anadirJugador(nuevoJugador)
-
-
+                                onGuardar = { nombre, nick ->
+                                    equipoViewModel.anadirJugador(nombre, nick)
                                     backStack.removeLastOrNull()
                                 },
-
                                 onCancelar = {
-
                                     backStack.removeLastOrNull()
                                 }
                             )
@@ -117,8 +83,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-
 
 @Composable
 fun PantallaPlantilla(
@@ -133,7 +97,6 @@ fun PantallaPlantilla(
             .statusBarsPadding()
             .padding(horizontal = 16.dp)
             .padding(top = 55.dp),
-
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
@@ -157,9 +120,7 @@ fun PantallaPlantilla(
 
         if (jugadores.isEmpty()) {
 
-            Text(
-                text = "Todavía no hay jugadores. ¡Crea el primero!"
-            )
+            Text("Todavía no hay jugadores. ¡Crea el primero!")
 
         } else {
 
@@ -181,21 +142,23 @@ fun PantallaPlantilla(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(12.dp),
-
                             verticalAlignment = Alignment.CenterVertically
                         ) {
 
+                            val imagen = when (jugador.id % 5) {
+                                1 -> R.drawable.jugador1
+                                2 -> R.drawable.jugador2
+                                3 -> R.drawable.jugador3
+                                4 -> R.drawable.jugador4
+                                else -> R.drawable.jugador5
+                            }
+
                             Image(
-                                painter = painterResource(
-                                    id = jugador.imagen
-                                ),
-
+                                painter = painterResource(id = imagen),
                                 contentDescription = jugador.nombre,
-
                                 modifier = Modifier
                                     .size(65.dp)
                                     .clip(CircleShape),
-
                                 contentScale = ContentScale.Crop
                             )
 
@@ -210,19 +173,13 @@ fun PantallaPlantilla(
                                     style = MaterialTheme.typography.titleMedium
                                 )
 
-                                Text(
-                                    text = "Nickname: ${jugador.nickname}"
-                                )
-
-                                Text(
-                                    text = "Rol: ${jugador.rol}"
-                                )
+                                Text("Nickname: ${jugador.nick}")
+                                Text("Edad: ${jugador.edad}")
+                                Text("Posición: ${jugador.posicion}")
                             }
 
                             Button(
-                                onClick = {
-                                    onEliminar(jugador)
-                                }
+                                onClick = { onEliminar(jugador) }
                             ) {
                                 Text("Eliminar")
                             }
@@ -234,29 +191,15 @@ fun PantallaPlantilla(
     }
 }
 
-
-
 @Composable
 fun PantallaAlta(
-    onGuardar: (String, String, String) -> Unit,
+    onGuardar: (String, String) -> Unit,
     onCancelar: () -> Unit
 ) {
 
-    var nombre by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var nickname by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var rol by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    var error by rememberSaveable {
-        mutableStateOf("")
-    }
+    var nombre by rememberSaveable { mutableStateOf("") }
+    var nick by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -264,7 +207,6 @@ fun PantallaAlta(
             .statusBarsPadding()
             .padding(horizontal = 16.dp)
             .padding(top = 55.dp),
-
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
@@ -279,41 +221,23 @@ fun PantallaAlta(
                 nombre = it
                 error = ""
             },
-            label = {
-                Text("Nombre")
-            },
+            label = { Text("Nombre") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
 
         OutlinedTextField(
-            value = nickname,
+            value = nick,
             onValueChange = {
-                nickname = it
+                nick = it
                 error = ""
             },
-            label = {
-                Text("Nickname")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-
-        OutlinedTextField(
-            value = rol,
-            onValueChange = {
-                rol = it
-                error = ""
-            },
-            label = {
-                Text("Rol")
-            },
+            label = { Text("Nickname") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
 
         if (error.isNotEmpty()) {
-
             Text(
                 text = error,
                 color = MaterialTheme.colorScheme.error
@@ -324,31 +248,16 @@ fun PantallaAlta(
             onClick = {
 
                 error = when {
-
-                    nombre.isBlank() ->
-                        "Completa el campo Nombre"
-
-                    nickname.isBlank() ->
-                        "Completa el campo Nickname"
-
-                    rol.isBlank() ->
-                        "Completa el campo Rol"
-
+                    nombre.isBlank() -> "Completa el campo Nombre"
+                    nick.isBlank() -> "Completa el campo Nickname"
                     else -> ""
                 }
 
                 if (error.isEmpty()) {
-
-                    onGuardar(
-                        nombre.trim(),
-                        nickname.trim(),
-                        rol.trim()
-                    )
+                    onGuardar(nombre.trim(), nick.trim())
                 }
             },
-
             modifier = Modifier.fillMaxWidth()
-
         ) {
             Text("Guardar")
         }
